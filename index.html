@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Громкая гонка — Supabase</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Manrope:wght@500;700;800&display=swap" media="print" onload="this.media='all'">
+  <style>
+    :root {
+      --bg: #0b0d1a;
+      --panel: #1b2044;
+      --text: #f5f3ff;
+      --muted: #9aa0c7;
+      --accent: #ffd400;
+      --accent2: #ff2d95;
+      --title: "Russo One", "Arial Black", Impact, sans-serif;
+      --body: "Manrope", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--body); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+    button { font-family: var(--body); cursor: pointer; }
+    .hidden { display: none !important; }
+
+    .brand {
+      font-family: var(--title); letter-spacing: .02em; line-height: .95; text-transform: uppercase;
+      background: linear-gradient(90deg, var(--accent), #ff7a00 45%, var(--accent2));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .btn {
+      border: 0; border-radius: 16px; padding: 14px 24px; font-weight: 800; font-size: clamp(15px, 1.4vw, 22px);
+      color: #15122b; background: var(--accent); box-shadow: 0 6px 0 #b89500;
+    }
+    .btn:disabled { background: #555a7a; color: #2a2d44; box-shadow: none; cursor: not-allowed; }
+    .btn.ghost { background: var(--panel); color: var(--text); box-shadow: 0 6px 0 #0f1230; }
+    .btn.big { font-family: var(--title); font-weight: 400; padding: 16px 34px; }
+
+    #host { position: fixed; inset: 0; display: flex; flex-direction: column;
+      background: radial-gradient(1200px 600px at 20% -10%, #2a1d5c 0%, transparent 60%), var(--bg); }
+    #lobby { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 3vw; padding: 3vh 4vw; min-height: 0; }
+    .lobby-col { display: flex; flex-direction: column; justify-content: center; gap: 16px; min-height: 0; }
+    .lobby-col .brand { font-size: clamp(36px, 5.5vw, 86px); }
+    .room-pill { display: inline-flex; gap: 10px; align-items: center; background: var(--panel); padding: 10px 16px; border-radius: 999px; font-weight: 700; width: fit-content; }
+    .qr-wrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+    .qr-box { width: 220px; height: 220px; background: #fff; border-radius: 20px; padding: 12px; display: flex; align-items: center; justify-content: center; color: #111; }
+    .qr-box canvas, .qr-box img { width: 100%; height: 100%; }
+    #racerList { flex: 1; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px; }
+    .chip { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-radius: 999px; background: var(--panel); font-weight: 800; border: 2px solid transparent; }
+    .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+
+    #race { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+    .race-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; gap: 16px; }
+    .race-hint { font-family: var(--title); color: var(--accent2); font-size: clamp(18px, 2.2vw, 34px); }
+    #track { position: relative; flex: 1; margin: 0 24px 20px; border-radius: 18px; background: #0e1124; overflow: hidden; }
+    .lane { position: absolute; left: 0; right: 0; border-bottom: 2px dashed rgba(255,255,255,.08); }
+    .trail { position: absolute; top: 50%; transform: translateY(-50%); border-radius: 999px; }
+    .rname { position: absolute; top: 50%; transform: translateY(-50%); font-weight: 800; white-space: nowrap; color: #fff; text-shadow: 0 2px 6px #000; }
+    .car { position: absolute; top: 50%; will-change: transform; }
+    .car svg { width: 100%; height: 100%; display: block; }
+    .finish { position: absolute; top: 0; bottom: 0; width: 24px; background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 12px 12px; }
+
+    .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; background: rgba(8,9,20,.82); backdrop-filter: blur(6px); z-index: 30; padding: 24px; text-align: center; }
+    #countNum { font-family: var(--title); font-size: clamp(90px, 20vw, 260px); color: var(--accent); }
+    .win-name { font-family: var(--title); font-size: clamp(36px, 7vw, 110px); }
+    .veh-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: min(920px, 94vw); max-height: 55vh; overflow: auto; }
+    .veh-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border-radius: 16px; background: var(--panel); border: 2px solid transparent; color: var(--text); font-weight: 700; }
+    .veh-tile.on { border-color: var(--accent); }
+    .veh-tile svg { height: 52px; width: auto; }
+    #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 31; }
+
+    #player { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+    .p-input { width: min(360px, 100%); font: 800 22px var(--body); text-align: center; padding: 14px; border-radius: 14px; border: 2px solid #3a3f70; background: #10132b; color: var(--text); }
+    #pMeter { width: 200px; height: 200px; border-radius: 50%; border: 6px solid rgba(255,255,255,.15); display: flex; align-items: center; justify-content: center; }
+    #pMeterIn { width: 70%; height: 70%; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--title); font-size: 32px; color: #111; background: var(--accent); }
+    .p-progress { width: min(360px, 100%); height: 18px; border-radius: 999px; background: #1f2447; overflow: hidden; }
+    .p-progress > div { height: 100%; width: 0; background: var(--accent); }
+    .status { font-size: 14px; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div id="host" class="hidden">
+    <div id="lobby">
+      <div class="lobby-col">
+        <div class="brand">Громкая гонка</div>
+        <div class="room-pill">Комната: <span id="roomCode"></span> · <span id="connStatus">подключение…</span></div>
+        <div class="qr-wrap">
+          <div class="qr-box" id="qrBox">QR</div>
+          <div>
+            <div style="font-weight:800;margin-bottom:6px">Вход с телефона:</div>
+            <div id="joinUrlText" style="color:var(--muted);word-break:break-all;font-size:14px"></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn ghost" id="btnVeh" type="button">Транспорт</button>
+          <button class="btn ghost" id="btnEasy" type="button" aria-pressed="false">Лёгкий разгон</button>
+          <button class="btn ghost" id="btnBot" type="button">+ Бот</button>
+          <button class="btn big" id="btnStart" type="button" disabled>▶ Старт</button>
+        </div>
+      </div>
+      <div class="lobby-col">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <h2 style="margin:0;font-family:var(--title)">Гонщики</h2>
+          <span id="racerCount" style="font-family:var(--title);font-size:36px;color:var(--accent)">0</span>
+        </div>
+        <div id="racerList"></div>
+      </div>
+    </div>
+
+    <div id="race" class="hidden">
+      <div class="race-top">
+        <div class="brand" style="font-size:32px">Громкая гонка</div>
+        <div class="race-hint" id="raceHint">КРИЧИТЕ В ТЕЛЕФОН!</div>
+        <div style="display:flex;gap:12px;align-items:center">
+          <span id="raceTimer" style="font-family:var(--title);font-size:24px">0:00</span>
+          <button class="btn ghost" id="btnPause" type="button">⏸ Стоп</button>
+        </div>
+      </div>
+      <div id="track"></div>
+    </div>
+  </div>
+
+  <div id="countOverlay" class="overlay hidden"><div id="countNum">3</div></div>
+  <div id="pauseOverlay" class="overlay hidden">
+    <div class="win-name" style="font-size:42px">Пауза</div>
+    <div style="display:flex;gap:12px">
+      <button class="btn big" id="btnResume" type="button">▶ Продолжить</button>
+      <button class="btn ghost" id="btnLobby" type="button">В лобби</button>
+    </div>
+  </div>
+  <div id="winOverlay" class="overlay hidden">
+    <div style="font-size:64px">🏆</div>
+    <div id="winName" class="win-name"></div>
+    <div id="places" style="display:flex;flex-direction:column;gap:6px;font-size:20px;font-weight:700"></div>
+    <div style="display:flex;gap:12px">
+      <button class="btn big" id="btnAgain" type="button">↻ Ещё заезд</button>
+      <button class="btn ghost" id="btnLobbyWin" type="button">В лобби</button>
+    </div>
+  </div>
+  <div id="vehOverlay" class="overlay hidden">
+    <div style="font-family:var(--title);font-size:32px">Выбор транспорта</div>
+    <div class="veh-grid" id="vehGrid"></div>
+    <button class="btn big" id="vehClose" type="button">Готово</button>
+  </div>
+  <canvas id="confetti" class="hidden"></canvas>
+
+  <div id="player" class="hidden">
+    <div id="pJoin" style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%">
+      <div class="brand" style="font-size:42px">Громкая гонка</div>
+      <input class="p-input" id="pName" maxlength="14" placeholder="Твоё имя" autocomplete="off">
+      <button class="btn big" id="pGo" type="button">Поехали!</button>
+      <div class="status" id="pErr"></div>
+    </div>
+    <div id="pWait" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:12px">
+      <div style="font-family:var(--title);font-size:30px" id="pMe"></div>
+      <div class="status">Смотри на большой экран и жди старта</div>
+    </div>
+    <div id="pRace" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%">
+      <div style="font-family:var(--title);font-size:46px">КРИЧИ!</div>
+      <div id="pMeter"><div id="pMeterIn">0%</div></div>
+      <div class="p-progress"><div id="pBar"></div></div>
+    </div>
+    <div id="pDone" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:12px">
+      <div style="font-size:64px">🏁</div>
+      <div style="font-family:var(--title);font-size:34px" id="pDoneTitle">Финиш!</div>
+      <div class="status" id="pDoneText"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const SUPABASE_CONFIG = {
+      url: "https://owiojogmkajvhkhfpnym.supabase.co",
+      anonKey: "sb_publishable_aNyK04OIQQJw9FYaiQeuHA_yh4ANLe-"
+    };
+
+    const COLORS = ["#FF3B30","#FFD60A","#32D74B","#0A84FF","#FF9F0A","#BF5AF2","#00E5FF","#FF2D95","#A6FF00","#FFFFFF"];
+    const VEHICLES = [
+      { id: "car", label: "Машинка", svg: c => `<svg viewBox="0 0 120 52"><path d="M4 36L4 24L34 18L46 8L72 7L86 17L116 22L117 36Z" fill="${c}"/><circle cx="28" cy="39" r="10" fill="#111"/><circle cx="94" cy="39" r="10" fill="#111"/></svg>` },
+      { id: "rocket", label: "Ракета", svg: c => `<svg viewBox="0 0 140 60"><path fill="#ff7025" d="M36 22L6 30L36 38Z"/><path fill="${c}" d="M40 18Q98 2 138 30Q98 58 40 42Z"/><circle cx="88" cy="30" r="9" fill="#29bdef"/></svg>` },
+      { id: "truck", label: "Грузовик", svg: c => `<svg viewBox="0 0 130 54"><rect x="2" y="6" width="78" height="32" rx="4" fill="${c}"/><path d="M84 38V12h22l18 14v12z" fill="${c}"/><circle cx="26" cy="43" r="9" fill="#111"/><circle cx="106" cy="43" r="9" fill="#111"/></svg>` },
+      { id: "plane", label: "Самолёт", svg: c => `<svg viewBox="0 0 140 54"><path d="M6 28Q10 18 32 18h80q24 0 26 10-2 10-26 10H32Q10 38 6 28z" fill="${c}"/><path d="M56 31h34L70 52H56z" fill="${c}"/></svg>` }
+    ];
+
+    const qs = new URLSearchParams(location.search);
+    const roomCode = (qs.get("room") || "MAIN").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 12) || "MAIN";
+    const isPlayer = qs.has("p");
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    const colorOf = i => COLORS[(i || 0) % COLORS.length];
+    const vehOf = id => VEHICLES.find(v => v.id === id) || VEHICLES[0];
+
+    function drivePower(db, ambient, peak, easy) {
+      const floor = easy ? clamp(ambient + 8, -56, -18) : clamp(ambient + 10, -42, -24);
+      const top = clamp(peak, floor + (easy ? 9 : 14), -5);
+      return Math.pow(clamp((db - floor) / (top - floor), 0, 1), easy ? 0.85 : 1.3);
+    }
+
+    const supabase = createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
+      realtime: { params: { eventsPerSecond: 30 } }
+    });
+
+    const channel = supabase.channel(`race:${roomCode}`, {
+      config: { broadcast: { self: false } }
+    });
+
+    let state = { phase: "lobby", raceId: 1, roster: [], colors: {}, vehicle: "car", easyDrive: false, winner: null, ranking: null };
+    const players = {};
+    const lastSeen = {};
+    const bots = {};
+
+    async function loadSnapshot() {
+      const { data } = await supabase.from("race_rooms").select("state").eq("room_code", roomCode).maybeSingle();
+      if (data?.state && Object.keys(data.state).length) state = { ...state, ...data.state };
+    }
+
+    async function saveSnapshot() {
+      await supabase.from("race_rooms").upsert({ room_code: roomCode, state, updated_at: new Date().toISOString() });
+    }
+
+    function broadcastState() {
+      channel.send({ type: "broadcast", event: "state", payload: state });
+      saveSnapshot().catch(() => {});
+    }
+
+    function renderQr(targetEl, url) {
+      import("https://esm.sh/qrcode@1.5.4")
+        .then(({ default: QRCode }) => QRCode.toCanvas(url, { width: 196, margin: 1 }))
+        .then(canvas => { targetEl.replaceChildren(canvas); })
+        .catch(() => { targetEl.textContent = url; });
+    }
+
+    if (!isPlayer) {
+      document.getElementById("host").classList.remove("hidden");
+      document.getElementById("roomCode").textContent = roomCode;
+      const joinUrl = `${location.origin}${location.pathname}?room=${encodeURIComponent(roomCode)}&p=1`;
+      document.getElementById("joinUrlText").textContent = joinUrl;
+      renderQr(document.getElementById("qrBox"), joinUrl);
+
+      let laneEls = {}, shown = {}, raceStartedAt = 0, countdownTimer = null;
+
+      const activePids = () => {
+        const now = Date.now();
+        const ids = Object.keys(players).filter(pid => now - (lastSeen[pid] || 0) < 12000 && players[pid].name);
+        Object.keys(bots).forEach(pid => { if (!ids.includes(pid)) ids.push(pid); });
+        return ids.sort((a, b) => (state.colors[a] || 0) - (state.colors[b] || 0));
+      };
+      const nameOf = pid => bots[pid]?.name || players[pid]?.name || "Гонщик";
+
+      function renderLobby() {
+        const ids = activePids();
+        document.getElementById("racerCount").textContent = String(ids.length);
+        document.getElementById("btnStart").disabled = ids.length === 0;
+        const list = document.getElementById("racerList");
+        list.innerHTML = ids.map(pid => {
+          const c = colorOf(state.colors[pid]);
+          return `<div class="chip" style="border-color:${c}66"><span class="dot" style="background:${c}"></span><span>${nameOf(pid)}</span></div>`;
+        }).join("");
+      }
+
+      function buildTrack() {
+        const track = document.getElementById("track");
+        track.innerHTML = "";
+        laneEls = {}; shown = {};
+        const W = track.clientWidth, H = track.clientHeight;
+        const startX = 48, finishX = W - 36;
+        const laneH = H / Math.max(state.roster.length, 1);
+        const fin = document.createElement("div");
+        fin.className = "finish"; fin.style.left = `${finishX - 12}px`;
+        track.appendChild(fin);
+
+        const vSpec = vehOf(state.vehicle);
+        state.roster.forEach((pid, i) => {
+          const c = colorOf(state.colors[pid]);
+          const carH = clamp(laneH * 0.58, 18, 68);
+          const carW = carH * 2.1;
+          const lane = document.createElement("div");
+          lane.className = "lane";
+          lane.style.top = `${i * laneH}px`; lane.style.height = `${laneH}px`;
+
+          const trail = document.createElement("div");
+          trail.className = "trail"; trail.style.left = `${startX}px`; trail.style.height = `${clamp(laneH * 0.3, 6, 26)}px`;
+          trail.style.background = `linear-gradient(90deg, transparent, ${c})`;
+
+          const nm = document.createElement("div");
+          nm.className = "rname"; nm.textContent = nameOf(pid); nm.style.left = `${startX}px`;
+
+          const car = document.createElement("div");
+          car.className = "car"; car.style.width = `${carW}px`; car.style.height = `${carH}px`;
+          car.style.marginTop = `${-carH / 2}px`; car.innerHTML = vSpec.svg(c);
+
+          lane.append(trail, nm, car);
+          track.appendChild(lane);
+          laneEls[pid] = { trail, nm, car, startX, finishX, carW };
+          shown[pid] = 0;
+        });
+      }
+
+      const distOf = pid => bots[pid] ? bots[pid].dist : (players[pid]?.raceId === state.raceId ? clamp(players[pid].dist || 0, 0, 1) : 0);
+
+      function showWinner() {
+        const w = state.winner;
+        document.getElementById("winName").textContent = nameOf(w);
+        document.getElementById("winName").style.color = colorOf(state.colors[w]);
+        document.getElementById("places").innerHTML = (state.ranking || []).map((pid, i) =>
+          `<div>${i + 1}. ${nameOf(pid)} — ${Math.round(distOf(pid) * 100)}%</div>`
+        ).join("");
+        document.getElementById("winOverlay").classList.remove("hidden");
+        confetti(colorOf(state.colors[w]));
+      }
+
+      function beginRace() {
+        const ids = activePids();
+        if (!ids.length) return;
+        clearTimeout(countdownTimer);
+        Object.keys(bots).forEach(k => { bots[k].dist = 0; });
+        state = { ...state, phase: "countdown", raceId: (state.raceId || 1) + 1, roster: ids, winner: null, ranking: null };
+        broadcastState();
+
+        document.getElementById("lobby").classList.add("hidden");
+        document.getElementById("race").classList.remove("hidden");
+        document.getElementById("winOverlay").classList.add("hidden");
+        document.getElementById("pauseOverlay").classList.add("hidden");
+        document.getElementById("confetti").classList.add("hidden");
+        buildTrack();
+
+        let n = 3;
+        const ov = document.getElementById("countOverlay"), num = document.getElementById("countNum");
+        ov.classList.remove("hidden");
+        const tick = () => {
+          if (n > 0) { num.textContent = String(n--); countdownTimer = setTimeout(tick, 900); return; }
+          num.textContent = "СТАРТ!";
+          state.phase = "race";
+          raceStartedAt = Date.now();
+          broadcastState();
+          countdownTimer = setTimeout(() => ov.classList.add("hidden"), 650);
+        };
+        tick();
+      }
+
+      document.getElementById("btnStart").onclick = beginRace;
+      document.getElementById("btnAgain").onclick = beginRace;
+      document.getElementById("btnEasy").onclick = () => {
+        state.easyDrive = !state.easyDrive;
+        document.getElementById("btnEasy").setAttribute("aria-pressed", String(state.easyDrive));
+        document.getElementById("btnEasy").textContent = `Лёгкий разгон${state.easyDrive ? " ✓" : ""}`;
+        broadcastState();
+      };
+      document.getElementById("btnBot").onclick = () => {
+        const n = Object.keys(bots).length + 1;
+        const pid = `bot_${n}_${Math.random().toString(36).slice(2, 6)}`;
+        bots[pid] = { name: `Бот ${n}`, dist: 0, power: 0.7 + Math.random() * 0.45 };
+        if (state.colors[pid] === undefined) state.colors[pid] = Object.keys(state.colors).length;
+        renderLobby();
+      };
+      document.getElementById("btnPause").onclick = () => {
+        if (state.phase !== "race") return;
+        state.phase = "paused"; broadcastState();
+        document.getElementById("pauseOverlay").classList.remove("hidden");
+      };
+      document.getElementById("btnResume").onclick = () => {
+        state.phase = "race"; broadcastState();
+        document.getElementById("pauseOverlay").classList.add("hidden");
+      };
+      const toLobby = () => {
+        clearTimeout(countdownTimer);
+        state.phase = "lobby"; state.roster = [];
+        broadcastState();
+        ["race", "winOverlay", "pauseOverlay", "countOverlay", "confetti"].forEach(id => document.getElementById(id).classList.add("hidden"));
+        document.getElementById("lobby").classList.remove("hidden");
+        renderLobby();
+      };
+      document.getElementById("btnLobby").onclick = toLobby;
+      document.getElementById("btnLobbyWin").onclick = toLobby;
+
+      const vehGrid = document.getElementById("vehGrid");
+      const renderVehGrid = () => {
+        vehGrid.innerHTML = VEHICLES.map(v => `<button type="button" class="veh-tile ${v.id === state.vehicle ? "on" : ""}" data-veh="${v.id}">${v.svg(COLORS[0])}<span>${v.label}</span></button>`).join("");
+      };
+      document.getElementById("btnVeh").onclick = () => { renderVehGrid(); document.getElementById("vehOverlay").classList.remove("hidden"); };
+      document.getElementById("vehClose").onclick = () => document.getElementById("vehOverlay").classList.add("hidden");
+      vehGrid.onclick = e => {
+        const b = e.target.closest("[data-veh]"); if (!b) return;
+        state.vehicle = b.dataset.veh; broadcastState(); renderVehGrid();
+      };
+
+      channel
+        .on("broadcast", { event: "player" }, ({ payload }) => {
+          if (!payload?.pid) return;
+          players[payload.pid] = payload;
+          lastSeen[payload.pid] = Date.now();
+          if (state.colors[payload.pid] === undefined) state.colors[payload.pid] = Object.keys(state.colors).length;
+          if (state.phase === "lobby") renderLobby();
+        })
+        .on("broadcast", { event: "sync_request" }, () => broadcastState())
+        .subscribe(status => {
+          document.getElementById("connStatus").textContent = status === "SUBSCRIBED" ? "онлайн" : status.toLowerCase();
+        });
+
+      await loadSnapshot();
+      state.phase = "lobby";
+      broadcastState();
+      renderLobby();
+
+      let lastFrame = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.1, (now - lastFrame) / 1000);
+        lastFrame = now;
+        if (state.phase === "race") {
+          const fullSec = state.easyDrive ? 20 : 30;
+          Object.values(bots).forEach(b => { b.dist = clamp(b.dist + (0.4 + Math.random() * 0.6) * b.power * dt / fullSec, 0, 1); });
+          const secs = Math.floor((Date.now() - raceStartedAt) / 1000);
+          document.getElementById("raceTimer").textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+        }
+        if (state.phase === "race" || state.phase === "finished") {
+          state.roster.forEach(pid => {
+            const L = laneEls[pid]; if (!L) return;
+            shown[pid] = (shown[pid] || 0) + (distOf(pid) - (shown[pid] || 0)) * Math.min(1, dt * 8);
+            const x = L.startX + shown[pid] * (L.finishX - L.startX - L.carW);
+            L.car.style.transform = `translateX(${x}px)`;
+            L.trail.style.width = `${Math.max(0, x - L.startX + 12)}px`;
+            L.nm.style.left = `${Math.max(L.startX, x - 12)}px`;
+          });
+          if (state.phase === "race") {
+            let best = null, bestD = -1;
+            state.roster.forEach(pid => { const d = distOf(pid); if (d > bestD) { bestD = d; best = pid; } });
+            if (best && (bestD >= 1 || Date.now() - raceStartedAt > 180000)) {
+              state.phase = "finished";
+              state.winner = best;
+              state.ranking = state.roster.slice().sort((a, b) => distOf(b) - distOf(a));
+              broadcastState();
+              showWinner();
+            }
+          }
+        }
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+
+      function confetti(mainColor) {
+        const cv = document.getElementById("confetti");
+        cv.width = innerWidth; cv.height = innerHeight; cv.classList.remove("hidden");
+        const ctx = cv.getContext("2d");
+        const parts = Array.from({ length: 180 }, () => ({
+          x: Math.random() * cv.width, y: -Math.random() * cv.height,
+          vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 4,
+          c: Math.random() < 0.4 ? mainColor : COLORS[Math.floor(Math.random() * COLORS.length)]
+        }));
+        const t0 = performance.now();
+        (function step(now) {
+          if (cv.classList.contains("hidden")) return;
+          ctx.clearRect(0, 0, cv.width, cv.height);
+          parts.forEach(p => { p.x += p.vx; p.y += p.vy; if (p.y > cv.height) p.y = -10; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 8, 5); });
+          if (now - t0 < 8000) requestAnimationFrame(step); else cv.classList.add("hidden");
+        })(t0);
+      }
+    } else {
+      document.getElementById("player").classList.remove("hidden");
+      const pid = localStorage.getItem(`gg_pid_${roomCode}`) || Math.random().toString(36).slice(2, 10);
+      localStorage.setItem(`gg_pid_${roomCode}`, pid);
+      let name = "", analyser = null, buf = null, audioCtx = null, peakDb = -30, ambientDb = -50, power = 0, dist = 0, myRace = 0, seq = 0;
+
+      const setP = id => ["pJoin", "pWait", "pRace", "pDone"].forEach(s => document.getElementById(s).classList.toggle("hidden", s !== id));
+
+      channel
+        .on("broadcast", { event: "state" }, ({ payload }) => {
+          if (!payload) return;
+          state = payload;
+          if (state.raceId !== myRace) { myRace = state.raceId; dist = 0; }
+          if (!name) return;
+          if (state.phase === "race" && state.roster?.includes(pid)) setP("pRace");
+          else if (state.phase === "finished") {
+            setP("pDone");
+            document.getElementById("pDoneTitle").textContent = state.winner === pid ? "Ты победил!" : "Финиш!";
+            const place = (state.ranking || []).indexOf(pid) + 1;
+            document.getElementById("pDoneText").textContent = place ? `Место: ${place}` : "Смотри большой экран";
+          } else setP("pWait");
+        })
+        .subscribe(() => channel.send({ type: "broadcast", event: "sync_request", payload: {} }));
+
+      await loadSnapshot();
+
+      document.getElementById("pGo").onclick = async () => {
+        name = document.getElementById("pName").value.trim().slice(0, 14);
+        if (!name) { document.getElementById("pErr").textContent = "Впиши имя"; return; }
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+          audioCtx = new AC();
+          const src = audioCtx.createMediaStreamSource(stream);
+          analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024;
+          src.connect(analyser);
+          buf = new Float32Array(analyser.fftSize);
+          document.getElementById("pMe").textContent = name;
+          setP("pWait");
+          const push = () => {
+            channel.send({ type: "broadcast", event: "player", payload: { pid, name, seq: ++seq, dist, raceId: myRace, vol: Number(power.toFixed(2)) } });
+          };
+          push();
+          setInterval(push, state.phase === "race" ? 220 : 1800);
+          let lastT = performance.now();
+          const loop = now => {
+            const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+            if (analyser) {
+              analyser.get
