@@ -13,7 +13,7 @@
       --muted: #9aa0c7;
       --accent: #ffd400;
       --accent2: #ff2d95;
-      --title: "Russo One",  "Arial Black", Impact, sans-serif;
+      --title: "Russo One", "Arial Black", Impact, sans-serif;
       --body: "Manrope", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     }
     *, *::before, *::after { box-sizing: border-box; }
@@ -75,9 +75,16 @@
     .p-progress { width: min(360px, 100%); height: 18px; border-radius: 999px; background: #1f2447; overflow: hidden; }
     .p-progress > div { height: 100%; width: 0; background: var(--accent); }
     .status { font-size: 14px; color: var(--muted); }
+    #bootErr {
+      position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 99;
+      background: #3b1020; border: 1px solid #ff2d95; color: #ffd6e7;
+      padding: 12px 16px; border-radius: 12px; font-size: 13px; white-space: pre-wrap;
+    }
   </style>
 </head>
 <body>
+  <div id="bootErr" class="hidden"></div>
+
   <div id="host" class="hidden">
     <div id="lobby">
       <div class="lobby-col">
@@ -167,7 +174,13 @@
   </div>
 
   <script type="module">
-    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+    const bootErr = document.getElementById("bootErr");
+    const showErr = msg => {
+      bootErr.textContent = "Ошибка: " + msg;
+      bootErr.classList.remove("hidden");
+    };
+    window.addEventListener("error", e => showErr(e.message || e.error));
+    window.addEventListener("unhandledrejection", e => showErr(e.reason?.message || String(e.reason)));
 
     const SUPABASE_CONFIG = {
       url: "https://owiojogmkajvhkhfpnym.supabase.co",
@@ -195,13 +208,19 @@
       return Math.pow(clamp((db - floor) / (top - floor), 0, 1), easy ? 0.85 : 1.3);
     }
 
-    const supabase = createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
-      realtime: { params: { eventsPerSecond: 30 } }
-    });
-
-    const channel = supabase.channel(`race:${roomCode}`, {
-      config: { broadcast: { self: false } }
-    });
+    let supabase = null;
+    let channel = null;
+    try {
+      const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+      supabase = createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
+        realtime: { params: { eventsPerSecond: 30 } }
+      });
+      channel = supabase.channel(`race:${roomCode}`, {
+        config: { broadcast: { self: false } }
+      });
+    } catch (e) {
+      showErr("Не загрузился клиент Supabase: " + (e?.message || e));
+    }
 
     let state = { phase: "lobby", raceId: 1, roster: [], colors: {}, vehicle: "car", easyDrive: false, winner: null, ranking: null };
     const players = {};
@@ -209,16 +228,24 @@
     const bots = {};
 
     async function loadSnapshot() {
-      const { data } = await supabase.from("race_rooms").select("state").eq("room_code", roomCode).maybeSingle();
-      if (data?.state && Object.keys(data.state).length) state = { ...state, ...data.state };
+      if (!supabase) return;
+      try {
+        const { data, error } = await supabase.from("race_rooms").select("state").eq("room_code", roomCode).maybeSingle();
+        if (error) { showErr("Supabase select: " + error.message); return; }
+        if (data?.state && Object.keys(data.state).length) state = { ...state, ...data.state };
+      } catch (e) {
+        showErr("Supabase load: " + (e?.message || e));
+      }
     }
 
     async function saveSnapshot() {
-      await supabase.from("race_rooms").upsert({ room_code: roomCode, state, updated_at: new Date().toISOString() });
+      if (!supabase) return;
+      const { error } = await supabase.from("race_rooms").upsert({ room_code: roomCode, state, updated_at: new Date().toISOString() });
+      if (error) showErr("Supabase upsert: " + error.message);
     }
 
     function broadcastState() {
-      channel.send({ type: "broadcast", event: "state", payload: state });
+      channel?.send({ type: "broadcast", event: "state", payload: state });
       saveSnapshot().catch(() => {});
     }
 
@@ -383,8 +410,9 @@
         state.vehicle = b.dataset.veh; broadcastState(); renderVehGrid();
       };
 
+      renderLobby();
       channel
-        .on("broadcast", { event: "player" }, ({ payload }) => {
+        ?.on("broadcast", { event: "player" }, ({ payload }) => {
           if (!payload?.pid) return;
           players[payload.pid] = payload;
           lastSeen[payload.pid] = Date.now();
@@ -396,10 +424,11 @@
           document.getElementById("connStatus").textContent = status === "SUBSCRIBED" ? "онлайн" : status.toLowerCase();
         });
 
-      await loadSnapshot();
-      state.phase = "lobby";
-      broadcastState();
-      renderLobby();
+      loadSnapshot().then(() => {
+        state.phase = "lobby";
+        renderLobby();
+        broadcastState();
+      });
 
       let lastFrame = performance.now();
       function frame(now) {
@@ -462,7 +491,7 @@
       const setP = id => ["pJoin", "pWait", "pRace", "pDone"].forEach(s => document.getElementById(s).classList.toggle("hidden", s !== id));
 
       channel
-        .on("broadcast", { event: "state" }, ({ payload }) => {
+        ?.on("broadcast", { event: "state" }, ({ payload }) => {
           if (!payload) return;
           state = payload;
           if (state.raceId !== myRace) { myRace = state.raceId; dist = 0; }
@@ -475,9 +504,9 @@
             document.getElementById("pDoneText").textContent = place ? `Место: ${place}` : "Смотри большой экран";
           } else setP("pWait");
         })
-        .subscribe(() => channel.send({ type: "broadcast", event: "sync_request", payload: {} }));
+        .subscribe(() => channel?.send({ type: "broadcast", event: "sync_request", payload: {} }));
 
-      await loadSnapshot();
+      loadSnapshot().catch(() => {});
 
       document.getElementById("pGo").onclick = async () => {
         name = document.getElementById("pName").value.trim().slice(0, 14);
@@ -493,7 +522,7 @@
           document.getElementById("pMe").textContent = name;
           setP("pWait");
           const push = () => {
-            channel.send({ type: "broadcast", event: "player", payload: { pid, name, seq: ++seq, dist, raceId: myRace, vol: Number(power.toFixed(2)) } });
+            channel?.send({ type: "broadcast", event: "player", payload: { pid, name, seq: ++seq, dist, raceId: myRace, vol: Number(power.toFixed(2)) } });
           };
           push();
           setInterval(push, state.phase === "race" ? 220 : 1800);
@@ -501,4 +530,31 @@
           const loop = now => {
             const dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
             if (analyser) {
-              analyser.get
+              analyser.getFloatTimeDomainData(buf);
+              let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+              const db = 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-8);
+              if (state.phase !== "race" && db < ambientDb + 12) ambientDb += (db - ambientDb) * 0.02;
+              peakDb = Math.max(db, peakDb - dt * 2);
+              const p = drivePower(db, ambientDb, peakDb, !!state.easyDrive);
+              power = power * 0.6 + p * 0.4;
+              if (state.phase === "race" && state.roster?.includes(pid)) {
+                dist = clamp(dist + power * dt / (state.easyDrive ? 20 : 30), 0, 1);
+                const c = colorOf(state.colors?.[pid]);
+                document.getElementById("pMeter").style.transform = `scale(${1 + power * 0.18})`;
+                document.getElementById("pMeterIn").style.background = c;
+                document.getElementById("pMeterIn").textContent = `${Math.round(dist * 100)}%`;
+                document.getElementById("pBar").style.width = `${dist * 100}%`;
+                document.getElementById("pBar").style.background = c;
+              }
+            }
+            requestAnimationFrame(loop);
+          };
+          requestAnimationFrame(loop);
+        } catch {
+          document.getElementById("pErr").textContent = "Нужен доступ к микрофону в браузере";
+        }
+      };
+    }
+  </script>
+</body>
+</html>
