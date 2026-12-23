@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <title>Громкая гонка — Новогодняя</title>
+  <title>Громкая гонка</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c221c'/%3E%3Cpolygon points='32,10 14,44 50,44' fill='%235de4b8'/%3E%3Crect x='27' y='44' width='10' height='10' fill='%23f5d17a'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Manrope:wght@500;700;800&display=swap" media="print" onload="this.media='all'">
   <style>
-    :root {
+    /* Новогодняя тема (по умолчанию) */
+    :root, [data-theme="newyear"] {
       --bg: #081814;
       --bg2: #0f2922;
       --panel: rgba(18, 46, 38, 0.78);
@@ -19,9 +20,49 @@
       --gold-dark: #b68928;
       --ruby: #e63950;
       --mint: #5de4b8;
+      --btn-text: #1a1306;
+      --brand-grad: linear-gradient(120deg, #fff4cf 0%, var(--gold) 40%, #ff9b42 75%, var(--ruby) 100%);
+      --host-bg:
+        radial-gradient(900px 500px at 15% -10%, rgba(230, 57, 80, .18) 0%, transparent 60%),
+        radial-gradient(900px 500px at 85% 0%, rgba(245, 209, 122, .16) 0%, transparent 60%),
+        linear-gradient(180deg, #0b221b 0%, var(--bg) 100%);
+      --player-bg:
+        radial-gradient(600px 400px at 50% 0%, rgba(230, 57, 80, .2), transparent 65%),
+        linear-gradient(180deg, #0b221b 0%, var(--bg) 100%);
+      --track-bg: linear-gradient(180deg, rgba(14, 38, 31, .92), rgba(7, 20, 17, .96));
+      --finish-c1: #fff6db;
+      --finish-c2: #e63950;
       --title: "Russo One", "Arial Black", Impact, sans-serif;
       --body: "Manrope", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     }
+
+    /* Классическая тема */
+    [data-theme="classic"] {
+      --bg: #0c1020;
+      --bg2: #161d38;
+      --panel: rgba(24, 31, 62, 0.82);
+      --panel-solid: #18203f;
+      --border: rgba(125, 211, 252, 0.28);
+      --text: #f4f7ff;
+      --muted: #9eb0d6;
+      --gold: #38bdf8;
+      --gold-dark: #0284c7;
+      --ruby: #f43f5e;
+      --mint: #34d399;
+      --btn-text: #041524;
+      --brand-grad: linear-gradient(120deg, #ffffff 0%, #38bdf8 45%, #818cf8 80%, #f43f5e 100%);
+      --host-bg:
+        radial-gradient(900px 500px at 15% -10%, rgba(56, 189, 248, .18) 0%, transparent 60%),
+        radial-gradient(900px 500px at 85% 0%, rgba(129, 140, 248, .18) 0%, transparent 60%),
+        linear-gradient(180deg, #121830 0%, var(--bg) 100%);
+      --player-bg:
+        radial-gradient(600px 400px at 50% 0%, rgba(56, 189, 248, .22), transparent 65%),
+        linear-gradient(180deg, #121830 0%, var(--bg) 100%);
+      --track-bg: linear-gradient(180deg, rgba(20, 26, 52, .94), rgba(10, 14, 28, .98));
+      --finish-c1: #ffffff;
+      --finish-c2: #111827;
+    }
+
     *, *::before, *::after { box-sizing: border-box; }
     html, body {
       margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -30,12 +71,16 @@
     button { font-family: var(--body); cursor: pointer; }
     .hidden { display: none !important; }
 
-    /* Новогодний снег и гирлянда */
-    #snow { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+    /* Новогодний снег и гирлянда (скрываются в классической теме) */
+    #snow { position: fixed; inset: 0; pointer-events: none; z-index: 1; transition: opacity .35s; }
     .garland {
       position: fixed; top: 0; left: 0; right: 0; height: 22px; z-index: 20;
       display: flex; justify-content: space-around; align-items: flex-start; pointer-events: none;
+      transition: opacity .35s;
     }
+    [data-theme="classic"] #snow,
+    [data-theme="classic"] .garland { opacity: 0; visibility: hidden; }
+
     .bulb {
       width: 10px; height: 14px; border-radius: 50% 50% 45% 45%;
       margin-top: 4px; animation: glow 1.8s infinite alternate ease-in-out;
@@ -48,14 +93,14 @@
 
     .brand {
       font-family: var(--title); letter-spacing: .02em; line-height: .96; text-transform: uppercase;
-      background: linear-gradient(120deg, #fff4cf 0%, var(--gold) 40%, #ff9b42 75%, var(--ruby) 100%);
+      background: var(--brand-grad);
       -webkit-background-clip: text; background-clip: text; color: transparent;
-      text-shadow: 0 6px 28px rgba(245, 209, 122, .18);
+      text-shadow: 0 6px 28px rgba(0, 0, 0, .25);
     }
     .btn {
       border: 0; border-radius: 16px; padding: 14px 22px; font-weight: 800;
-      font-size: clamp(14px, 1.3vw, 20px); color: #1a1306;
-      background: linear-gradient(180deg, #ffe299, var(--gold));
+      font-size: clamp(14px, 1.3vw, 20px); color: var(--btn-text);
+      background: linear-gradient(180deg, #ffffff33, transparent), var(--gold);
       box-shadow: 0 6px 0 var(--gold-dark), 0 10px 24px rgba(0,0,0,.35);
       transition: transform .08s, box-shadow .08s;
     }
@@ -75,11 +120,9 @@
 
     #host {
       position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; padding-top: 18px;
-      background:
-        radial-gradient(900px 500px at 15% -10%, rgba(230, 57, 80, .18) 0%, transparent 60%),
-        radial-gradient(900px 500px at 85% 0%, rgba(245, 209, 122, .16) 0%, transparent 60%),
-        linear-gradient(180deg, #0b221b 0%, var(--bg) 100%);
+      background: var(--host-bg);
     }
+    [data-theme="classic"] #host { padding-top: 8px; }
     #lobby { flex: 1; display: grid; grid-template-columns: 1.05fr 1fr; gap: 3vw; padding: 3vh 4vw; min-height: 0; }
     .lobby-col { display: flex; flex-direction: column; justify-content: center; gap: 16px; min-height: 0; }
     .lobby-col .brand { font-size: clamp(36px, 5.2vw, 82px); }
@@ -97,7 +140,7 @@
     .qr-box canvas, .qr-box img { width: 100%; height: 100%; }
     #racerList {
       flex: 1; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 10px;
-      background: rgba(8, 24, 20, .38); border: 1px solid rgba(255,255,255,.06);
+      background: rgba(0, 0, 0, .24); border: 1px solid rgba(255,255,255,.08);
       border-radius: 22px; padding: 18px; backdrop-filter: blur(6px);
     }
     .chip {
@@ -111,10 +154,10 @@
     .race-hint { font-family: var(--title); color: var(--gold); font-size: clamp(18px, 2.2vw, 32px); letter-spacing: .04em; }
     #track {
       position: relative; flex: 1; margin: 0 24px 22px; border-radius: 22px;
-      background: linear-gradient(180deg, rgba(14, 38, 31, .92), rgba(7, 20, 17, .96));
+      background: var(--track-bg);
       border: 2px solid var(--border); overflow: hidden; box-shadow: inset 0 0 40px rgba(0,0,0,.5);
     }
-    .lane { position: absolute; left: 0; right: 0; border-bottom: 2px dashed rgba(245, 209, 122, .14); }
+    .lane { position: absolute; left: 0; right: 0; border-bottom: 2px dashed rgba(255, 255, 255, .14); }
     .trail { position: absolute; top: 50%; transform: translateY(-50%); border-radius: 999px; opacity: .75; }
     .rname {
       position: absolute; top: 50%; transform: translateY(-50%);
@@ -124,15 +167,15 @@
     .car svg { width: 100%; height: 100%; display: block; }
     .finish {
       position: absolute; top: 0; bottom: 0; width: 24px;
-      background: repeating-conic-gradient(#fff6db 0 25%, #e63950 0 50%) 0 0 / 12px 12px;
-      box-shadow: 0 0 18px rgba(245, 209, 122, .5);
+      background: repeating-conic-gradient(var(--finish-c1) 0 25%, var(--finish-c2) 0 50%) 0 0 / 12px 12px;
+      box-shadow: 0 0 18px rgba(255, 255, 255, .25);
     }
 
     .overlay {
       position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 18px; background: rgba(4, 15, 12, .84); backdrop-filter: blur(8px); z-index: 30; padding: 24px; text-align: center;
+      gap: 18px; background: rgba(4, 10, 18, .84); backdrop-filter: blur(8px); z-index: 30; padding: 24px; text-align: center;
     }
-    #countNum { font-family: var(--title); font-size: clamp(90px, 20vw, 250px); color: var(--gold); text-shadow: 0 0 40px rgba(245, 209, 122, .5); }
+    #countNum { font-family: var(--title); font-size: clamp(90px, 20vw, 250px); color: var(--gold); text-shadow: 0 0 40px rgba(255, 255, 255, .25); }
     .win-name { font-family: var(--title); font-size: clamp(36px, 7vw, 104px); }
     .veh-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; width: min(920px, 94vw); max-height: 55vh; overflow: auto; }
     .veh-tile {
@@ -140,7 +183,7 @@
       border-radius: 18px; background: var(--panel-solid); border: 2px solid rgba(255,255,255,.08);
       color: var(--text); font-weight: 700;
     }
-    .veh-tile.on { border-color: var(--gold); box-shadow: 0 0 20px rgba(245, 209, 122, .25); }
+    .veh-tile.on { border-color: var(--gold); box-shadow: 0 0 20px rgba(255, 255, 255, .15); }
     .veh-tile svg { height: 54px; width: auto; }
     #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 31; }
 
@@ -148,25 +191,23 @@
     #player {
       position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column;
       align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center;
-      background:
-        radial-gradient(600px 400px at 50% 0%, rgba(230, 57, 80, .2), transparent 65%),
-        linear-gradient(180deg, #0b221b 0%, var(--bg) 100%);
+      background: var(--player-bg);
     }
     .p-input {
       width: min(360px, 100%); font: 800 22px var(--body); text-align: center; padding: 14px;
-      border-radius: 16px; border: 2px solid var(--border); background: rgba(12, 34, 28, .9); color: var(--text);
+      border-radius: 16px; border: 2px solid var(--border); background: var(--panel-solid); color: var(--text);
     }
     .p-input:focus { outline: none; border-color: var(--gold); }
     #pMeter {
-      width: 210px; height: 210px; border-radius: 50%; border: 6px solid rgba(245, 209, 122, .3);
+      width: 210px; height: 210px; border-radius: 50%; border: 6px solid var(--border);
       display: flex; align-items: center; justify-content: center; transition: transform .08s;
     }
     #pMeterIn {
       width: 72%; height: 72%; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-      font-family: var(--title); font-size: 34px; color: #1a1306; background: var(--gold);
-      box-shadow: 0 0 28px rgba(245, 209, 122, .4);
+      font-family: var(--title); font-size: 34px; color: var(--btn-text); background: var(--gold);
+      box-shadow: 0 0 28px rgba(0, 0, 0, .35);
     }
-    .p-progress { width: min(360px, 100%); height: 18px; border-radius: 999px; background: #14332a; overflow: hidden; border: 1px solid var(--border); }
+    .p-progress { width: min(360px, 100%); height: 18px; border-radius: 999px; background: var(--panel-solid); overflow: hidden; border: 1px solid var(--border); }
     .p-progress > div { height: 100%; width: 0; background: var(--gold); transition: width .1s; }
     .status { font-size: 14px; color: var(--muted); }
     #bootErr {
@@ -180,7 +221,7 @@
     }
   </style>
 </head>
-<body>
+<body data-theme="newyear">
   <canvas id="snow"></canvas>
   <div class="garland" id="garland"></div>
   <div id="bootErr" class="hidden"></div>
@@ -188,7 +229,7 @@
   <div id="host" class="hidden">
     <div id="lobby">
       <div class="lobby-col">
-        <div class="brand">Громкая<br>гонка 🎄</div>
+        <div class="brand" id="lobbyBrand">Громкая<br>гонка 🎄</div>
         <div class="room-pill">Комната: <span id="roomCode" style="color:var(--gold)"></span> · <span id="connStatus">подключение…</span></div>
         <div class="qr-wrap">
           <div class="qr-box" id="qrBox">QR</div>
@@ -198,6 +239,7 @@
           </div>
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn ghost" id="btnTheme" type="button">🎄 Тема: Новогодняя</button>
           <button class="btn ghost" id="btnVeh" type="button">🛷 Транспорт</button>
           <button class="btn ghost" id="btnEasy" type="button" aria-pressed="false">Лёгкий разгон</button>
           <button class="btn ghost" id="btnBot" type="button">+ Бот</button>
@@ -244,7 +286,7 @@
     </div>
   </div>
   <div id="vehOverlay" class="overlay hidden">
-    <div style="font-family:var(--title);font-size:32px;color:var(--gold)">Новогодний транспорт</div>
+    <div style="font-family:var(--title);font-size:32px;color:var(--gold)" id="vehTitle">Транспорт</div>
     <div class="veh-grid" id="vehGrid"></div>
     <button class="btn big" id="vehClose" type="button">Готово</button>
   </div>
@@ -254,7 +296,7 @@
     <div id="pJoin" style="display:flex;flex-direction:column;align-items:center;gap:14px;width:100%">
       <div class="brand" style="font-size:42px">Громкая гонка</div>
       <input class="p-input" id="pName" maxlength="14" placeholder="Твоё имя" autocomplete="off">
-      <button class="btn big" id="pGo" type="button">Поехали! 🎄</button>
+      <button class="btn big" id="pGo" type="button">Поехали!</button>
       <div class="status" id="pErr"></div>
     </div>
     <div id="pWait" class="hidden" style="display:flex;flex-direction:column;align-items:center;gap:12px">
@@ -294,13 +336,15 @@
       addEventListener("resize", resize); resize();
       (function loop() {
         ctx.clearRect(0, 0, w, h);
-        ctx.fillStyle = "rgba(255, 250, 235, 0.72)";
-        flakes.forEach(f => {
-          f.y += f.vy; f.x += f.vx;
-          if (f.y > h) { f.y = -6; f.x = Math.random() * w; }
-          if (f.x < 0) f.x = w; if (f.x > w) f.x = 0;
-          ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
-        });
+        if (document.body.getAttribute("data-theme") !== "classic") {
+          ctx.fillStyle = "rgba(255, 250, 235, 0.72)";
+          flakes.forEach(f => {
+            f.y += f.vy; f.x += f.vx;
+            if (f.y > h) { f.y = -6; f.x = Math.random() * w; }
+            if (f.x < 0) f.x = w; if (f.x > w) f.x = 0;
+            ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fill();
+          });
+        }
         requestAnimationFrame(loop);
       })();
     })();
@@ -335,6 +379,23 @@
     const colorOf = i => COLORS[(i || 0) % COLORS.length];
     const vehOf = id => VEHICLES.find(v => v.id === id) || VEHICLES[0];
 
+    function applyTheme(t) {
+      const theme = t === "classic" ? "classic" : "newyear";
+      document.body.setAttribute("data-theme", theme);
+      const isNY = theme === "newyear";
+      const lb = document.getElementById("lobbyBrand");
+      const rh = document.getElementById("raceHint");
+      const bt = document.getElementById("btnTheme");
+      const pGo = document.getElementById("pGo");
+      const vt = document.getElementById("vehTitle");
+      if (lb) lb.innerHTML = isNY ? "Громкая<br>гонка 🎄" : "Громкая<br>гонка 🏁";
+      if (rh) rh.textContent = isNY ? "КРИЧИТЕ В ТЕЛЕФОН! 🎄" : "КРИЧИТЕ В ТЕЛЕФОН! 🏁";
+      if (bt) bt.textContent = isNY ? "🎄 Тема: Новогодняя" : "🏁 Тема: Классическая";
+      if (pGo) pGo.textContent = isNY ? "Поехали! 🎄" : "Поехали! 🏁";
+      if (vt) vt.textContent = isNY ? "Новогодний транспорт" : "Выбор транспорта";
+      document.title = isNY ? "Громкая гонка — Новогодняя" : "Громкая гонка — Классическая";
+    }
+
     function drivePower(db, ambient, peak, easy) {
       const floor = easy ? clamp(ambient + 8, -56, -18) : clamp(ambient + 10, -42, -24);
       const top = clamp(peak, floor + (easy ? 9 : 14), -5);
@@ -355,17 +416,22 @@
       showErr("Не загрузился клиент Supabase: " + (e?.message || e));
     }
 
-    let state = { phase: "lobby", raceId: 1, roster: [], colors: {}, vehicle: "sleigh", easyDrive: false, winner: null, ranking: null };
+    let state = { phase: "lobby", raceId: 1, roster: [], colors: {}, vehicle: "sleigh", theme: "newyear", easyDrive: false, winner: null, ranking: null };
     const players = {};
     const lastSeen = {};
     const bots = {};
+
+    applyTheme(state.theme);
 
     async function loadSnapshot() {
       if (!supabase) return;
       try {
         const { data, error } = await supabase.from("race_rooms").select("state").eq("room_code", roomCode).maybeSingle();
         if (error) { showErr("Supabase select: " + error.message); return; }
-        if (data?.state && Object.keys(data.state).length) state = { ...state, ...data.state };
+        if (data?.state && Object.keys(data.state).length) {
+          state = { ...state, ...data.state };
+          applyTheme(state.theme);
+        }
       } catch (e) {
         showErr("Supabase load: " + (e?.message || e));
       }
@@ -496,6 +562,11 @@
         tick();
       }
 
+      document.getElementById("btnTheme").onclick = () => {
+        state.theme = state.theme === "classic" ? "newyear" : "classic";
+        applyTheme(state.theme);
+        broadcastState();
+      };
       document.getElementById("btnStart").onclick = beginRace;
       document.getElementById("btnAgain").onclick = beginRace;
       document.getElementById("btnEasy").onclick = () => {
@@ -558,6 +629,7 @@
 
       loadSnapshot().then(() => {
         state.phase = "lobby";
+        applyTheme(state.theme);
         renderLobby();
         broadcastState();
       });
@@ -626,6 +698,7 @@
         ?.on("broadcast", { event: "state" }, ({ payload }) => {
           if (!payload) return;
           state = payload;
+          applyTheme(state.theme);
           if (state.raceId !== myRace) { myRace = state.raceId; dist = 0; }
           if (!name) return;
           if (state.phase === "race" && state.roster?.includes(pid)) setP("pRace");
